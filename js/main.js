@@ -1,9 +1,23 @@
-/* main.js : 3D 장면, 인터랙션, 섹션 화면 구성. 내용은 js/content.js 에 있습니다. */
+// 3D 장면, 인터랙션, 섹션 렌더링
+
 (function(){
 'use strict';
 const canvas=document.getElementById('scene');
 if(!window.THREE){canvas.insertAdjacentHTML('afterend','<p class="fallback">3D 라이브러리를 불러오지 못했습니다.</p>');return;}
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// content 파일 로드 확인
+const miss=[];
+if(typeof ABOUT==='undefined')miss.push('content/about.js');
+if(typeof PROJECTS==='undefined')miss.push('content/projects.js');
+if(typeof PUBLICATIONS==='undefined')miss.push('content/publications.js');
+if(typeof EXPERIENCE==='undefined')miss.push('content/experience.js');
+if(typeof CONTACT==='undefined')miss.push('content/contact.js');
+if(miss.length){
+  const m=document.createElement('p');
+  m.style.cssText='position:fixed;left:16px;right:16px;top:16px;z-index:9;margin:0;padding:14px 16px;background:#fff;border:2px solid #D6338F;font:500 14px/1.6 sans-serif;color:#151922';
+  m.textContent=miss.join(', ')+' 파일을 읽지 못했습니다. 따옴표나 쉼표가 빠지지 않았는지 확인해 주세요.';
+  document.body.append(m);return;
+}
 
 /* ---------- 데이터 ---------- */
 const SEGS=[
@@ -18,7 +32,7 @@ const SEGS=[
   {id:'plant',cls:'plant',color:'#2F8F45',score:.92,lift:.12},
   {id:'desk',cls:'desk',color:'#8A6A52',score:.99,lift:0}
 ];
-// 내용은 js/content.js 에서 가져온다
+// 내용은 content/ 폴더의 파일에서 가져온다
 const SECTIONS={
   about:{title:'About',lead:ABOUT.lead,items:[]},
   projects:{title:'Projects',lead:PROJECTS.lead,items:PROJECTS.items.map(p=>[p.title,p.summary,p.folder,p.kind,p.period,p.role,p.tags])},
@@ -26,7 +40,13 @@ const SECTIONS={
   experience:{title:'Experience',lead:EXPERIENCE.lead,items:[]},
   contact:{title:'Contact',lead:CONTACT.lead,items:[]}
 };
-const EXP=EXPERIENCE.groups,DSEC=PROJECT_DETAIL_GUIDE;
+const EXP=EXPERIENCE.groups;
+// 프로젝트 상세 화면의 구역: [content 의 칸 이름, 제목, 비어 있을 때 보이는 안내, 종류]
+const DSEC=[['problem','문제','무엇이 어려웠고 왜 풀 가치가 있었는지 두세 문장으로 씁니다.'],
+  ['contributions','내 기여','직접 맡은 부분을 구분해서 씁니다. 팀 프로젝트라면 팀 인원과 내 역할을 함께 적습니다.','list'],
+  ['method','방법','핵심 아이디어 두세 문장과 구조도 하나를 넣습니다.','fig'],
+  ['results','결과','기준 모델과의 비교 표, 정성적 결과 그림, 실패 사례를 넣습니다.','table'],
+  ['lessons','배운 점과 한계','다시 한다면 무엇을 다르게 할지 씁니다.']];
 const byId={};SEGS.forEach(s=>{byId[s.id]=s;s.col=new THREE.Color(s.color);s.a=0;s.f=0;s.meshes=[];});
 
 /* ---------- 장면 ---------- */
@@ -137,7 +157,26 @@ const page=document.getElementById('page'),wipe=document.getElementById('wipe'),
 const ORDER=['about','projects','publications','experience','contact'],secEl={};
 let timer=0,cx=innerWidth/2,cy=innerHeight/2,cur=null,spyQ=false;
 /* Projects: 카드 목록과 상세 화면 */
-function thumb(cap){const t=el('span','thumb');t.append(el('span','b1'),el('span','b2'),el('span','b3'),el('span','cap',cap));return t;}
+// 주소가 있으면 링크, 없으면 그냥 글자
+function mkLink(label,url,cls){
+  const a=el(url?'a':'span',cls,label);
+  if(url){a.href=url;if(!/^mailto:/.test(url)){a.target='_blank';a.rel='noopener';}}
+  return a;
+}
+// 그림 경로가 있으면 그 그림, 없으면 임시 그래픽
+function thumb(cap,src){
+  const t=el('span','thumb');
+  if(src){const im=el('img');im.src=src;im.alt=cap;im.loading='lazy';t.append(im);}
+  else t.append(el('span','b1'),el('span','b2'),el('span','b3'),el('span','cap',cap));
+  return t;
+}
+// content/contact.js 에 적힌 연락처 중 값이 있는 것만: [이름, 보여줄 글자, 동작 표시, 주소]
+function contacts(){
+  const C=CONTACT,short=u=>u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'');
+  return [['CV',C.cv&&'PDF 내려받기','↓',C.cv],['Email',C.email,'copy',C.email&&'mailto:'+C.email],
+    ['GitHub',C.github&&short(C.github),'↗',C.github],['Google Scholar',C.scholar&&'프로필 보기','↗',C.scholar],
+    ['LinkedIn',C.linkedin&&short(C.linkedin),'↗',C.linkedin]].filter(c=>c[1]);
+}
 function kindRow(it){const r=el('span','row');r.append(el('span','kind '+it[3].toLowerCase(),it[3]),el('span','per',it[4]));return r;}
 function projectCards(sec){
   const wrap=el('div','cards');
@@ -146,40 +185,43 @@ function projectCards(sec){
     c.type='button';c.dataset.item=n;
     it[6].forEach(t=>tg.append(el('span',null,t)));
     tx.append(kindRow(it),el('b',null,it[0]),el('span','sum',it[1]),el('span','role',it[5]),tg,el('span','go','자세히 보기 →'));
-    c.append(thumb('대표 이미지 · 16:9'),tx);c.addEventListener('click',()=>openDetail(n));wrap.append(c);});
+    c.append(thumb('대표 이미지 · 16:9',PROJECTS.items[n].image),tx);c.addEventListener('click',()=>openDetail(n));wrap.append(c);});
   return wrap;
 }
 /* About: 사진, 소개, 학력, 관심 분야, 기술 */
 function aboutBlock(){
   const frag=document.createDocumentFragment(),ab=el('div','ab'),ph=el('div','ph'),bio=el('div','bio'),lks=el('div','lks'),
         g=el('div','ab3'),ed=el('div'),ri=el('div'),sk=el('div'),tg=el('div','tags'),dl=el('dl','sk');
-  ph.append(el('span','bd'),el('span','hd'),el('span','pbx'),el('span','cap','사진 자리 · 4:5'));
-  ABOUT.bio.forEach(t=>bio.append(el('p',null,t)));
-  ABOUT.links.forEach(t=>lks.append(el('span',null,t)));
+  if(ABOUT.photo){const im=el('img');im.src=ABOUT.photo;im.alt='Da-Hee Kim';ph.append(im,el('span','pbx'));}
+  else ph.append(el('span','bd'),el('span','hd'),el('span','pbx'),el('span','cap','사진 자리 · 4:5'));
+  ABOUT.bio.filter(Boolean).forEach(t=>bio.append(el('p',null,t)));
+  contacts().filter(c=>c[0]!=='LinkedIn').forEach(c=>lks.append(mkLink(c[0]==='CV'?'CV (PDF) ↓':c[0],c[3])));
   bio.append(lks);ab.append(ph,bio);
   ed.append(el('h3',null,'Education'));
   ABOUT.education.forEach(e=>{
-    const d=el('div','ed');d.append(el('b',null,e[0]));e.slice(1).forEach(x=>d.append(el('span',null,x)));ed.append(d);});
+    const d=el('div','ed');d.append(el('b',null,e.degree),el('span',null,[e.school,e.period].filter(Boolean).join(' · ')));
+    if(e.advisor)d.append(el('span',null,e.advisor));ed.append(d);});
   ri.append(el('h3',null,'Research Interests'));
   ABOUT.interests.forEach(t=>tg.append(el('span',null,t)));ri.append(tg);
   sk.append(el('h3',null,'Skills'));
-  ABOUT.skills.forEach(s=>dl.append(el('dt',null,s[0]),el('dd',null,s[1])));sk.append(dl);
+  [['주로 쓰는 것',ABOUT.skills.main],['써본 것',ABOUT.skills.also]].filter(x=>x[1]).forEach(x=>dl.append(el('dt',null,x[0]),el('dd',null,x[1])));sk.append(dl);
   g.append(ed,ri,sk);frag.append(ab,g);return frag;
 }
 /* Contact: 한 줄 문장(lead), 이메일과 복사 버튼, 링크 */
 function contactBlock(){
-  const grid=el('div','cl');
-  CONTACT.items.forEach(c=>{
-    const box=el('div','cr'),top=el('div','top'),btm=el('div','btm'),val=el('span','val',c[1]);
+  const grid=el('div','cl'),list=contacts();
+  grid.style.setProperty('--n',list.length);
+  list.forEach(c=>{
+    const copy=c[2]==='copy',box=el(copy?'div':'a','cr'),top=el('div','top'),btm=el('div','btm'),val=el('span','val',c[1]);
     top.append(el('span','lb',c[0]));btm.append(val);
-    if(c[2]==='copy'){
+    if(copy){
       const btn=el('button','rel','주소 복사');btn.type='button';val.classList.add('addr');
       btn.addEventListener('click',()=>{
         const done=ok=>{btn.textContent=ok?'복사됨 ✓':'직접 선택해 복사';if(ok)flyPlane(btn);setTimeout(()=>{btn.textContent='주소 복사';},2200);};
         try{navigator.clipboard.writeText(val.textContent).then(()=>done(true),()=>done(false));}catch(e){done(false);}
       });
       btm.append(btn);
-    }else top.append(el('span','act',c[2]));
+    }else{box.href=c[3];box.target='_blank';box.rel='noopener';top.append(el('span','act',c[2]));}
     box.append(top,btm);grid.append(box);});
   return grid;
 }
@@ -225,29 +267,39 @@ function pubList(sec){
     li.dataset.item=n;if(m)idx.style.color=m.userData.hex;
     it[1].split(ME).forEach((part,k)=>{if(k)au.append(el('u','me',ME));au.append(part);});
     rel.type='button';rel.addEventListener('click',()=>openDetail(it[6]));
-    links.append(el('span',null,'PDF · Code · BibTeX'),rel);
+    const L=PUBLICATIONS.items[n].links||{};
+    [['PDF',L.pdf],['Code',L.code],['BibTeX',L.bibtex]].filter(x=>x[1]).forEach(x=>links.append(mkLink(x[0]+' ↗',x[1])));
+    if(it[6]!=null&&PROJECTS.items[it[6]])links.append(rel);
     pb.append(el('b',null,it[0]),au,el('span','ve',it[2]),el('span','tl',it[5]),links);
     li.append(idx,pb,el('span','ptype'+(n===0?' fill':''),it[3]));ul.append(li);});
   frag.append(el('p','counts',Object.keys(cnt).map(k=>k+' '+cnt[k]).join(' · ')),ul);
   return frag;
 }
 function openDetail(n){
-  const it=SECTIONS.projects.items[n],detail=document.getElementById('detail'),body=document.getElementById('dBody');
+  const it=SECTIONS.projects.items[n],P=PROJECTS.items[n],D=P.detail||{},L=P.links||{},
+        detail=document.getElementById('detail'),body=document.getElementById('dBody');
   body.textContent='';
-  const head=el('header','dhead'),h=el('h2',null,it[0]),facts=el('dl','facts');h.id='dTitle';
-  [['역할',it[5]],['기간',it[4]],['키워드',it[6].join(', ')],['링크','Code · Demo · Paper']].forEach(f=>{const d=el('div');d.append(el('dt',null,f[0]),el('dd',null,f[1]));facts.append(d);});
+  const head=el('header','dhead'),h=el('h2',null,it[0]),facts=el('dl','facts'),
+        ls=[['Code',L.code],['Demo',L.demo],['Paper',L.paper]].filter(x=>x[1]);h.id='dTitle';
+  [['역할',it[5]],['기간',it[4]],['키워드',it[6].join(', ')]].forEach(f=>{const d=el('div');d.append(el('dt',null,f[0]),el('dd',null,f[1]));facts.append(d);});
+  if(ls.length){const d=el('div'),dd=el('dd');ls.forEach(x=>dd.append(mkLink(x[0]+' ↗',x[1])));d.append(el('dt',null,'링크'),dd);facts.append(d);}
   head.append(kindRow(it),h,el('p','lead',it[1]),facts);
-  body.append(head,thumb('대표 이미지 또는 데모 GIF'));
+  body.append(head,thumb('대표 이미지 또는 데모 GIF',P.image));
   DSEC.forEach(d=>{
-    const s=el('section','dsec');s.append(el('h3',null,d[0]),el('p',null,d[1]));
-    if(d[2]==='list'){const ul=el('ul');['기여 1','기여 2','기여 3'].forEach(t=>ul.append(el('li',null,t)));s.append(ul);}
-    if(d[2]==='fig')s.append(thumb('구조도 자리'));
-    if(d[2]==='table'){const tb=el('table','res');
-      [['방법','지표 1','지표 2'],['Baseline','00.0','00.0'],['Ours','00.0','00.0']].forEach((r,i)=>{
-        const tr=el('tr',i===2?'best':null);r.forEach(c=>tr.append(el(i?'td':'th',null,c)));tb.append(tr);});
-      s.append(tb,thumb('정성적 결과 자리'));}
+    const val=D[d[0]],s=el('section','dsec');s.append(el('h3',null,d[1]));
+    if(d[3]==='list'){
+      const arr=(val||[]).filter(Boolean);
+      if(arr.length){const ul=el('ul','filled');arr.forEach(t=>ul.append(el('li',null,t)));s.append(ul);}
+      else s.append(el('p',null,d[2]));
+    }else s.append(el('p',val?'filled':null,val||d[2])); // 비어 있으면 안내 문구
+    if(d[3]==='fig'&&(D.methodImage||!val))s.append(thumb('구조도 자리',D.methodImage));
+    if(d[3]==='table'){
+      const tb=D.table;
+      if(tb&&tb.rows&&tb.rows.length){const t=el('table','res'),all=[tb.head||[]].concat(tb.rows);
+        all.forEach((r,i)=>{const tr=el('tr',i===all.length-1?'best':null);r.forEach(c=>tr.append(el(i?'td':'th',null,c)));t.append(tr);});s.append(t);}
+      if(D.resultImage||!val)s.append(thumb('정성적 결과 자리',D.resultImage));
+    }
     body.append(s);});
-  body.append(el('p','sample','예시 구성 · 내용은 나중에 채웁니다'));
   detail.classList.add('show');detail.scrollTop=0;scroller.inert=true;document.getElementById('dClose').focus();
 }
 function closeDetail(){document.getElementById('detail').classList.remove('show');scroller.inert=false;}
