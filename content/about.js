@@ -1,25 +1,24 @@
 // About
 const ABOUT = {
-  lead: '인공지능학과에서 컴퓨터비전을 연구합니다.',
+  lead: '이미지와 언어를 연결하는 vision-language 모델을 연구합니다.',
 
-  photo: '', // 예: 'assets/photo.jpg' (4:5)
+  photo: 'assets/photo.jpg', 
 
   bio: [
-    '언어로 이미지의 영역을 찾아내는 segmentation과 vision-language 정렬을 연구합니다.',
-    '어떤 경험을 했는지 한 문장으로 씁니다. 예: 산학 프로젝트 2건과 석사 연구를 수행했고, 논문 4편을 썼습니다.',
-    '어떤 일을 찾고 있는지 한 문장으로 씁니다.'
+    '이미지와 언어를 함께 이해하는 vision-language 분야에 관심이 있습니다.',
+    '석사 과정에서는 segmentation을 주제로 연구했고, 산학 프로젝트 2건과 논문 4편을 통해 문제 정의부터 실험과 정리까지 경험했습니다.',
+    '연구와 구현을 함께 하며 vision-language 기술을 실제 문제에 적용하는 일을 하고 싶습니다.'
   ],
 
-  // 최신순
   education: [
-    { degree: 'M.S. 인공지능학과', school: 'OO대학교', period: '20XX – 20XX', advisor: '지도교수 OOO' },
-    { degree: 'B.S. OO학과',      school: 'OO대학교', period: '20XX – 20XX', advisor: '' }
+    { degree: 'M.S. 인공지능학과', school: '경북대학교', period: '2025. 03 – 2027. 02', advisor: '지도교수 이동규' },
+    { degree: 'B.S. 컴퓨터학부(심화컴퓨터전공)',      school: '경북대학교', period: '2025.02', advisor: '' }
   ],
 
-  interests: ['Segmentation', 'Vision–Language', 'Alignment', 'Multimodal'],
-
+  interests: ['Vision–Language', 'Multimodal', 'Alignment', 'Segmentation'],
+  
   skills: {
-    main: '기술 1, 기술 2, 기술 3', // 주로 쓰는 것
-    also: '기술 4, 기술 5'          // 써본 것
+    main: '',
+    also: ''
   }
 };
