@@ -164,8 +164,9 @@ function mkLink(label,url,cls){
   return a;
 }
 // 그림 경로가 있으면 그 그림, 없으면 임시 그래픽
-function thumb(cap,src){
-  const t=el('span','thumb');
+// full: 자르지 않고 그림 비율 그대로 (상세 화면용)
+function thumb(cap,src,full){
+  const t=el('span','thumb'+(src&&full?' full':''));
   if(src){const im=el('img');im.src=src;im.alt=cap;im.loading='lazy';t.append(im);}
   else t.append(el('span','b1'),el('span','b2'),el('span','b3'),el('span','cap',cap));
   return t;
@@ -284,7 +285,7 @@ function openDetail(n){
   [['역할',it[5]],['기간',it[4]],['키워드',it[6].join(', ')]].forEach(f=>{const d=el('div');d.append(el('dt',null,f[0]),el('dd',null,f[1]));facts.append(d);});
   if(ls.length){const d=el('div'),dd=el('dd');ls.forEach(x=>dd.append(mkLink(x[0]+' ↗',x[1])));d.append(el('dt',null,'링크'),dd);facts.append(d);}
   head.append(kindRow(it),h,el('p','lead',it[1]),facts);
-  body.append(head,thumb('대표 이미지 또는 데모 GIF',P.image));
+  body.append(head,thumb('대표 이미지 또는 데모 GIF',P.image,true));
   DSEC.forEach(d=>{
     const val=D[d[0]],s=el('section','dsec');s.append(el('h3',null,d[1]));
     if(d[3]==='list'){
@@ -292,12 +293,12 @@ function openDetail(n){
       if(arr.length){const ul=el('ul','filled');arr.forEach(t=>ul.append(el('li',null,t)));s.append(ul);}
       else s.append(el('p',null,d[2]));
     }else s.append(el('p',val?'filled':null,val||d[2])); // 비어 있으면 안내 문구
-    if(d[3]==='fig'&&(D.methodImage||!val))s.append(thumb('구조도 자리',D.methodImage));
+    if(d[3]==='fig'&&(D.methodImage||!val))s.append(thumb('구조도 자리',D.methodImage,true));
     if(d[3]==='table'){
       const tb=D.table;
       if(tb&&tb.rows&&tb.rows.length){const t=el('table','res'),all=[tb.head||[]].concat(tb.rows);
         all.forEach((r,i)=>{const tr=el('tr',i===all.length-1?'best':null);r.forEach(c=>tr.append(el(i?'td':'th',null,c)));t.append(tr);});s.append(t);}
-      if(D.resultImage||!val)s.append(thumb('정성적 결과 자리',D.resultImage));
+      if(D.resultImage||!val)s.append(thumb('정성적 결과 자리',D.resultImage,true));
     }
     body.append(s);});
   detail.classList.add('show');detail.scrollTop=0;scroller.inert=true;document.getElementById('dClose').focus();
