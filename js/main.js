@@ -259,13 +259,13 @@ function expList(){
 }
 /* Publications: 논문 목록. 번호 색은 3D 장면의 책 색과 같다 */
 function pubList(sec){
-  const ME=PUBLICATIONS.me,frag=document.createDocumentFragment(),ul=el('ul'),ms=byId.publications.meshes,cnt={};
+  const ME=new RegExp('('+[].concat(PUBLICATIONS.me).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')'),frag=document.createDocumentFragment(),ul=el('ul'),ms=byId.publications.meshes,cnt={};
   sec.items.forEach((it,n)=>{
     cnt[it[3]]=(cnt[it[3]]||0)+1;
     const li=el('li','pub'+(n===0?' feat':'')),idx=el('i',null,String(n+1).padStart(2,'0')),pb=el('div','pb'),
           au=el('span','au'),links=el('span','plinks'),rel=el('button','rel','관련 프로젝트 →'),m=ms[ms.length-1-n];
     li.dataset.item=n;if(m)idx.style.color=m.userData.hex;
-    it[1].split(ME).forEach((part,k)=>{if(k)au.append(el('u','me',ME));au.append(part);});
+    it[1].split(ME).forEach((part,k)=>{au.append(k%2?el('u','me',part):part);}); // 홀수 번째 조각이 내 이름
     rel.type='button';rel.addEventListener('click',()=>openDetail(it[6]));
     const L=PUBLICATIONS.items[n].links||{};
     [['PDF',L.pdf],['Code',L.code],['BibTeX',L.bibtex]].filter(x=>x[1]).forEach(x=>links.append(mkLink(x[0]+' ↗',x[1])));
